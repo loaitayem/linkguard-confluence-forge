@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>LinkGuard &amp; Stale-Doc Audit for Confluence: offline demo</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>LinkGuard &amp; Stale-Doc Audit <span class="tag">v1.1.0 offline demo</span></h1>
+      <p class="sub">The same engine the Forge app runs, executing in your browser on sample data with Teamwork Graph &amp; Rovo triage preview. No network, no account, nothing uploaded.</p>
+    </div>
+    <div class="asof" id="asof"></div>
+  </header>
+
+  <main>
+    <section aria-label="Scope">
+      <div class="toolbar">
+        <div>
+          <label for="scope">Scope</label>
+          <select id="scope"></select>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Audit views">
+          <button type="button" role="tab" id="tab-score" data-tab="score" aria-selected="true" aria-controls="panel-score">Score</button>
+          <button type="button" role="tab" id="tab-findings" data-tab="findings" aria-selected="false" aria-controls="panel-findings">Findings</button>
+          <button type="button" role="tab" id="tab-rewrite" data-tab="rewrite" aria-selected="false" aria-controls="panel-rewrite">Bulk link rewrite</button>
+          <button type="button" role="tab" id="tab-export" data-tab="export" aria-selected="false" aria-controls="panel-export">Export</button>
+          <button type="button" role="tab" id="tab-rovo" data-tab="rovo" aria-selected="false" aria-controls="panel-rovo">Rovo &amp; MCP</button>
+        </div>
+      </div>
+    </section>
+
+    <section aria-label="Key numbers">
+      <div class="kpis" id="kpis"></div>
+    </section>
+
+    <section id="panel-score" role="tabpanel" aria-labelledby="tab-score" data-panel="score">
+      <h2>How the readiness score is built</h2>
+      <table id="score-table" class="grid"></table>
+    </section>
+
+    <section id="panel-findings" role="tabpanel" aria-labelledby="tab-findings" data-panel="findings" hidden>
+      <h2>Findings <span class="count" id="findings-count"></span></h2>
+      <div class="filters">
+        <select id="f-type" aria-label="Type"></select>
+        <select id="f-severity" aria-label="Severity"></select>
+        <input id="f-query" type="search" placeholder="Search pages and messages" aria-label="Search findings">
+      </div>
+      <table id="findings-table" class="grid"></table>
+    </section>
+
+    <section id="panel-rewrite" role="tabpanel" aria-labelledby="tab-rewrite" data-panel="rewrite" hidden>
+      <h2>Bulk link rewrite <span class="tag">dry run</span></h2>
+      <p class="sub">Nothing is edited until you press Apply, and the demo applies to its own in-memory copy only. Every plan carries a rollback manifest with SHA-256 digests.</p>
+      <div class="filters">
+        <select id="op-kind" aria-label="Operation">
+          <option value="renameTitle">Rename a page title</option>
+          <option value="repairTitle">Repair links to a renamed page</option>
+          <option value="moveSpace">Move pages to another space</option>
+          <option value="replaceUrlPrefix">Replace a URL prefix</option>
+        </select>
+        <div id="op-fields" class="op-fields"></div>
+        <button id="btn-plan" class="primary" type="button">Plan dry run</button>
+      </div>
+      <div id="plan-out" hidden>
+        <p id="plan-summary" class="strong"></p>
+        <ul id="plan-conflicts" class="conflicts"></ul>
+        <div id="plan-diffs"></div>
+        <h3>Rollback manifest</h3>
+        <pre id="rollback-json" class="code"></pre>
+        <div class="filters">
+          <button id="btn-apply" class="primary" type="button">Apply to demo copy</button>
+          <button id="btn-rollback" type="button" disabled>Roll back</button>
+        </div>
+        <p id="roundtrip-status" class="strong" role="status"></p>
+      </div>
+    </section>
+
+    <section id="panel-export" role="tabpanel" aria-labelledby="tab-export" data-panel="export" hidden>
+      <h2>Export</h2>
+      <div class="filters">
+        <button id="btn-csv" type="button">Download CSV</button>
+        <button id="btn-markdown" type="button">Download Markdown</button>
+        <button id="btn-json" type="button">Download JSON</button>
+      </div>
+      <p class="sub" id="export-status"></p>
+      <pre id="export-preview" class="code"></pre>
+    </section>
+
+    <section id="panel-rovo" role="tabpanel" aria-labelledby="tab-rovo" data-panel="rovo" hidden>
+      <h2>Rovo Steward, Teamwork Graph &amp; MCP <span class="tag">read-only</span></h2>
+      <p class="sub">Deterministic Context Blast Radius ranking combining Confluence link findings with Teamwork Graph owners, contributors, teams, and linked pages.</p>
+      <div class="filters" id="rovo-starters"></div>
+      <pre id="rovo-preview" class="code" data-testid="rovo-preview"></pre>
+      <h3>Teamwork Graph ownership blast radius</h3>
+      <table id="twg-table" class="grid"></table>
+      <h3>External IDE &amp; Rovo MCP endpoint</h3>
+      <p class="sub">Site administrators enable LinkGuard MCP tools under Atlassian Administration -&gt; Apps -&gt; Sites -&gt; Connected apps -&gt; LinkGuard.</p>
+      <pre id="mcp-endpoint" class="code"></pre>
+    </section>
+  </main>
+
+  <footer class="foot">Sample site: fictional "Acme Corp". Runs on Atlassian once installed: no servers, no external calls.</footer>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>

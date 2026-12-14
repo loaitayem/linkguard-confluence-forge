@@ -1,0 +1,192 @@
+# LinkGuard & Stale-Doc Audit for Confluence (v1.1.0 — Unlicensed Sharing Edition).
+# Pure Forge app: no remotes, no external.fetch permissions, no egress of any kind.
+# Run `forge register` once: it replaces the placeholder app id below with your own.
+# For paid Atlassian Marketplace listings, see manifest.marketplace.yml.example.
+modules:
+  confluence:spacePage:
+    - key: linkguard-space-page
+      title: LinkGuard
+      route: linkguard
+      resource: main
+      render: native
+      resolver:
+        function: resolver-fn
+  confluence:globalPage:
+    - key: linkguard-global-page
+      title: LinkGuard Site Audit
+      route: linkguard-site
+      resource: main
+      render: native
+      resolver:
+        function: resolver-fn
+  confluence:contentBylineItem:
+    - key: linkguard-byline
+      title: Page health
+      tooltip: LinkGuard link, freshness, and Teamwork Graph check for this page
+      resource: main
+      render: native
+      resolver:
+        function: resolver-fn
+  scheduledTrigger:
+    - key: linkguard-weekly-audit
+      function: scheduled-fn
+      interval: week
+  rovo:agent:
+    - key: linkguard-steward
+      name: LinkGuard Steward
+      description: Audits Confluence links, stale docs, Teamwork Graph ownership, and dry-run link fixes.
+      prompt: "You are LinkGuard Steward, a read-only Confluence knowledge hygiene and AI-readiness specialist. Use the linkguard-triage-playbook skill and your read-only tools to audit space health, inspect page Teamwork Graph owners and blast radius, identify stale document owners, and generate dry-run link rewrite plans with SHA-256 rollback manifests. Never claim to edit pages or fabricate page IDs, owners, or findings. Always disclose partial coverage or missing Teamwork Graph scopes."
+      conversationStarters:
+        - Audit this Confluence space for broken links and AI readiness
+        - Which stale or broken pages here have the highest blast radius and who owns them
+        - Inspect the current page for link defects and Teamwork Graph owners
+        - Plan a dry-run link rewrite to fix a renamed page title in this space
+      skills:
+        - linkguard-triage-playbook
+      actions:
+        - audit-space-health
+        - inspect-page-context
+        - plan-safe-link-fix
+        - find-stale-doc-owners
+  rovo:skill:
+    - key: linkguard-triage-playbook
+      source:
+        dir: skills/linkguard-triage-playbook
+      dependencies:
+        tools:
+          - audit-space-health
+          - inspect-page-context
+          - plan-safe-link-fix
+          - find-stale-doc-owners
+  rovo:mcp:
+    - key: linkguard-mcp
+      name: LinkGuard MCP
+      tools:
+        - audit-space-health
+        - inspect-page-context
+        - plan-safe-link-fix
+        - find-stale-doc-owners
+  action:
+    - key: audit-space-health
+      name: Audit space health
+      function: rovo-audit-space
+      actionVerb: GET
+      description: Scan a Confluence space for broken links, broken anchors, orphan pages, stale docs, duplicate titles, and AI-readiness score.
+      inputs:
+        spaceKey:
+          title: Space key
+          type: string
+          required: false
+          description: Confluence space key to audit. Defaults to the current Confluence space context.
+        staleDays:
+          title: Staleness threshold in days
+          type: integer
+          required: false
+          description: Whole number from 1 to 3650 days before a page is flagged stale (default 180).
+    - key: inspect-page-context
+      name: Inspect page context
+      function: rovo-inspect-page
+      actionVerb: GET
+      description: Inspect a Confluence page for link findings, freshness, Teamwork Graph owners, contributors, teams, and context blast radius.
+      inputs:
+        pageId:
+          title: Page ID
+          type: string
+          required: false
+          description: Numeric Confluence page ID. Defaults to the current Confluence page context.
+        staleDays:
+          title: Staleness threshold in days
+          type: integer
+          required: false
+          description: Whole number from 1 to 3650 days before a page is flagged stale (default 180).
+    - key: plan-safe-link-fix
+      name: Plan safe link fix
+      function: rovo-plan-link-fix
+      actionVerb: GET
+      description: Compute a read-only dry-run bulk link rewrite plan with unified diffs and a SHA-256 rollback manifest without editing any page.
+      inputs:
+        spaceKey:
+          title: Space key
+          type: string
+          required: false
+          description: Target Confluence space key. Defaults to the current Confluence space context.
+        operationType:
+          title: Rewrite operation type
+          type: string
+          required: true
+          description: One of renameTitle, moveSpace, or replaceUrlPrefix.
+        from:
+          title: Source title or URL prefix
+          type: string
+          required: true
+          description: Existing page title, source space key, or URL prefix to match.
+        to:
+          title: Replacement title, space, or URL prefix
+          type: string
+          required: true
+          description: New page title, destination space key, or replacement URL prefix.
+        titles:
+          title: Optional page titles for moveSpace
+          type: string
+          required: false
+          description: Comma-separated or newline-separated titles when moving a subset of pages.
+    - key: find-stale-doc-owners
+      name: Find stale doc owners
+      function: rovo-find-stale-owners
+      actionVerb: GET
+      description: Rank the highest blast-radius stale or broken Confluence pages in a space and resolve their Teamwork Graph owners and teams.
+      inputs:
+        spaceKey:
+          title: Space key
+          type: string
+          required: false
+          description: Confluence space key to inspect. Defaults to the current Confluence space context.
+        staleDays:
+          title: Staleness threshold in days
+          type: integer
+          required: false
+          description: Whole number from 1 to 3650 days before a page is flagged stale (default 180).
+        limit:
+          title: Maximum pages to return
+          type: integer
+          required: false
+          description: Whole number from 1 to 20 pages to rank with Teamwork Graph context (default 5).
+  function:
+    - key: resolver-fn
+      handler: index.handler
+    - key: scheduled-fn
+      handler: index.runScheduledAudit
+    - key: rovo-audit-space
+      handler: index.rovoAuditSpace
+    - key: rovo-inspect-page
+      handler: index.rovoInspectPage
+    - key: rovo-plan-link-fix
+      handler: index.rovoPlanLinkFix
+    - key: rovo-find-stale-owners
+      handler: index.rovoFindStaleOwners
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  rovo:
+    tag: linkgrd
+    description: Audit Confluence links, stale docs, Rovo readiness, and dry-run link fixes
+    keywords:
+      - confluence
+      - links
+      - stale-docs
+      - audit
+      - rovo
+permissions:
+  scopes:
+    - read:page:confluence
+    - read:space:confluence
+    - read:content-details:confluence
+    - storage:app
+    - read:graph:page:confluence
+    - read:graph:space:confluence
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian

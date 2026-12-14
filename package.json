@@ -1,0 +1,22 @@
+{
+  "name": "linkguard-stale-doc-audit",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "LinkGuard & Stale-Doc Audit for Confluence Cloud. A pure Atlassian Forge app with Rovo Agent, Rovo Skill, Rovo MCP, and Teamwork Graph Curated Queries: broken links, broken anchors, orphan pages, stale pages, context blast radius, and AI-readiness scoring with zero external data egress.",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "demo": "node scripts/serve-demo.mjs",
+    "lint": "forge lint",
+    "deploy": "forge deploy -e production"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@forge/bridge": "^7.5.0",
+    "@forge/react": "^12.6.1",
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.2.0"
+  }
+}
