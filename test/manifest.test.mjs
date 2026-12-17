@@ -232,7 +232,10 @@ test('source: no network primitives or @forge/llm anywhere in shipped code', () 
 test('hygiene: no internal strings, secrets or tokens anywhere in the folder', () => {
   const banned = new RegExp(['fab' + 'roq', 'col' + 'ony', 'tow' + 'er', 'ant ' + 'worker', 'lo' + 'ai', 'ASK' + '-2026', 'rev' + 'b-', 'api[_-]?key\\s*[:=]\\s*\\S{8,}', 'BEGIN (RSA |EC )?PRIVATE KEY', 'ATATT[0-9A-Za-z_-]{20,}'].join('|'), 'i');
   for (const f of files) {
-    const text = fs.readFileSync(f, 'utf8');
+    // Owner's order of December 17: the company logo on every product. Exactly one logo line at the foot of a page is allowed; the name stays banned everywhere else.
+    const mark = new RegExp('<p class="' + 'fab' + 'roq-mark">[\\s\\S]*?<\\/p>', 'g'), raw = fs.readFileSync(f, 'utf8'), marks = raw.match(mark) || [];
+    assert.ok(marks.length <= 1, `${path.relative(root, f)} has more than one logo line`);
+    const text = raw.replace(mark, '');
     assert.ok(!banned.test(text), `${path.relative(root, f)} contains an internal string`);
   }
 });
