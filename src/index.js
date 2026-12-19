@@ -473,7 +473,7 @@ function accessFootprint(spaces, pages) {
 
 function reportFrom(deps, context, spaces, pages, coverage, staleDays) {
   const analysis = analyzeSite({
-    spaces, pages, now: deps.now(), staleDays, siteHosts: hostsOf(context),
+    spaces, pages, now: deps.now(), staleDays, siteHosts: hostsOf(context), cloud: true,
     completeSite: coverage.siteComplete,
     completeSpaces: coverage.spaces.filter((space) => space.complete).map((space) => space.key),
     // A REST result set does not prove that a missing target is truly absent.

@@ -12,12 +12,27 @@
   <header class="top">
     <div>
       <h1>LinkGuard &amp; Stale-Doc Audit <span class="tag">v1.1.0 offline demo</span></h1>
-      <p class="sub">The same engine the Forge app runs, executing in your browser on sample data with Teamwork Graph &amp; Rovo triage preview. No network, no account, nothing uploaded.</p>
+      <p class="sub">The same engine the Forge app runs, executing in your browser on sample data with Teamwork Graph &amp; Rovo triage preview. Nothing uploaded. Use the sample, or read your own space below.</p>
     </div>
     <div class="asof" id="asof"></div>
   </header>
 
   <main>
+    <section aria-labelledby="own-title" class="own">
+      <h2 id="own-title">Check your own space</h2>
+      <p class="sub">You need a Confluence space you can open. You save the pages from Confluence, and this page reads the files in this tab. They are not sent or kept.</p>
+      <div class="filters">
+        <input id="own-address" type="text" autocomplete="off" spellcheck="false" placeholder="yoursite.atlassian.net/wiki/spaces/ENG" aria-label="Address of any page in your space">
+        <button id="own-start" class="primary" type="button">Start</button>
+        <button id="own-sample" type="button" hidden>Back to the sample</button>
+      </div>
+      <div id="own-steps" hidden>
+        <p><span id="own-step-text"></span> <a id="own-link" target="_blank" rel="noopener noreferrer"></a></p>
+        <p>Save what opens as a file (Ctrl+S or Cmd+S), then choose it here: <input id="own-file" type="file" accept=".json,.txt,application/json,text/plain" aria-label="Saved Confluence answer"></p>
+      </div>
+      <p id="own-status" class="strong" role="status"></p>
+    </section>
+
     <section aria-label="Scope">
       <div class="toolbar">
         <div>
@@ -104,7 +119,7 @@
     </section>
   </main>
 
-  <footer class="foot">Sample site: fictional "Acme Corp". Runs on Atlassian once installed: no servers, no external calls.<p class="fabroq-mark"><img src="./fabroq-logo.png" alt="Fabroq" width="28" height="28" align="middle"> Made by Fabroq</p>
+  <footer class="foot">The sample site is the fictional "Acme Corp". Runs on Atlassian once installed: no servers, no external calls.<p class="fabroq-mark"><img src="./fabroq-logo.png" alt="Fabroq" width="28" height="28" align="middle"> Made by Fabroq</p>
 </footer>
   <script type="module" src="./app.mjs"></script>
 </body>

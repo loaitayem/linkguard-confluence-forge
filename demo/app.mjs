@@ -3,7 +3,11 @@ import { analyzeSite, sliceAnalysis, filterFindings } from '../src/engine/graph-
 import { planRewrite, applyPlan, rollbackAll } from '../src/engine/rewrite-planner.mjs';
 import { findingsToCsv, toMarkdown, toJson } from '../src/engine/report-exporter.mjs';
 import { computeContextBlastRadius, rankBlastRadius } from '../src/engine/twg-context.mjs';
-import { spaces, pages, AS_OF, SITE_HOSTS, demoOperations, teamworkGraphByPageId, demoRovoStarters } from './fixture.mjs';
+import * as sample from './fixture.mjs';
+import { spaceFromAddress, emptyImport, addFile, toSite } from './space-import.mjs';
+
+const { demoOperations, teamworkGraphByPageId, demoRovoStarters } = sample;
+const SAMPLE = { spaces: sample.spaces, pages: sample.pages, now: sample.AS_OF, siteHosts: sample.SITE_HOSTS };
 
 const $ = (id) => document.getElementById(id);
 function el(tag, attrs = {}, ...kids) {
@@ -15,8 +19,10 @@ function el(tag, attrs = {}, ...kids) {
   return node;
 }
 
-const original = new Map(pages.map((p) => [p.id, p.body]));
-const bodies = new Map(original);
+let site = SAMPLE;
+let own = null;
+let original = new Map();
+let bodies = new Map();
 let analysis = null;
 let lastPlan = null;
 let applied = null;
@@ -25,9 +31,9 @@ let activeStarter = 0;
 const FINDING_TYPES = ['all', 'broken-link', 'broken-anchor', 'orphan-page', 'stale-page', 'duplicate-title', 'dead-end-page', 'unsafe-link', 'redirect-cycle'];
 const TABS = ['score', 'findings', 'rewrite', 'export', 'rovo'];
 
-function currentPages() { return pages.map((p) => ({ ...p, body: bodies.get(p.id) })); }
+function currentPages() { return site.pages.map((p) => ({ ...p, body: bodies.get(p.id) })); }
 function recompute() {
-  analysis = analyzeSite({ spaces, pages: currentPages(), now: AS_OF, siteHosts: SITE_HOSTS });
+  analysis = analyzeSite({ ...site, pages: currentPages() });
   renderAll();
 }
 function scoped() {
@@ -96,7 +102,7 @@ function computeDemoBlastRadius(view) {
   for (const [pageId, findings] of byPage.entries()) {
     const first = findings[0];
     const health = view.perPage?.[pageId] || {};
-    const twgContext = teamworkGraphByPageId[pageId] || { twgStatus: 'empty-or-scope-ungranted', owners: [], contributors: [], teams: [], linkedPages: [] };
+    const twgContext = (site === SAMPLE && teamworkGraphByPageId[pageId]) || { twgStatus: 'empty-or-scope-ungranted', owners: [], contributors: [], teams: [], linkedPages: [] };
     const row = computeContextBlastRadius({
       page: { id: pageId, spaceKey: first.spaceKey, title: first.pageTitle },
       health, findings, twgContext,
@@ -142,7 +148,7 @@ function renderRovoAndTwg(view) {
 
 function renderAll() {
   const view = scoped();
-  $('asof').textContent = `Sample data as of ${AS_OF.slice(0, 10)}. ${analysis.summary.pages} pages, ${analysis.summary.spaces} spaces.`;
+  $('asof').textContent = `${site === SAMPLE ? `Sample data as of ${site.now.slice(0, 10)}` : `Your space ${site.spaces[0].name} (${site.spaces[0].key})`}. ${analysis.summary.pages} pages, ${analysis.summary.spaces} spaces.`;
   renderKpis(view); renderScore(view); renderFindings(view); renderRovoAndTwg(view);
 }
 
@@ -156,6 +162,7 @@ const FIELDS = {
 
 function presetFor(kind) {
   const d = demoOperations;
+  if (site !== SAMPLE) return { spaceKey: site.spaces[0].key, fromSpace: site.spaces[0].key };
   if (kind === 'renameTitle') return { spaceKey: d.renameTitle.spaceKey, from: d.renameTitle.from, to: d.renameTitle.to };
   if (kind === 'repairTitle') return { spaceKey: d.repairTitle.spaceKey, from: d.repairTitle.from, to: d.repairTitle.to };
   if (kind === 'moveSpace') return { fromSpace: d.moveSpace.fromSpace, toSpace: d.moveSpace.toSpace, titles: d.moveSpace.titles.join(', ') };
@@ -200,7 +207,7 @@ function renderPlan(plan) {
 }
 
 function planNow() {
-  lastPlan = planRewrite({ pages: currentPages(), spaces, operations: [readOperation()], now: AS_OF, siteHosts: SITE_HOSTS });
+  lastPlan = planRewrite({ pages: currentPages(), spaces: site.spaces, operations: [readOperation()], now: site.now, siteHosts: site.siteHosts });
   renderPlan(lastPlan);
 }
 
@@ -235,7 +242,7 @@ function rollbackNow() {
 function exportAs(kind) {
   const view = scoped();
   const out = kind === 'csv' ? { name: 'linkguard-findings.csv', type: 'text/csv', text: findingsToCsv(view.findings) }
-    : kind === 'markdown' ? { name: 'linkguard-report.md', type: 'text/markdown', text: toMarkdown(view, { title: 'LinkGuard audit: sample site' }) }
+    : kind === 'markdown' ? { name: 'linkguard-report.md', type: 'text/markdown', text: toMarkdown(view, { title: site === SAMPLE ? 'LinkGuard audit: sample site' : `LinkGuard audit: ${site.spaces[0].name}` }) }
       : { name: 'linkguard-report.json', type: 'application/json', text: toJson(view) };
   const url = URL.createObjectURL(new Blob([out.text], { type: out.type }));
   const a = el('a', { href: url, download: out.name });
@@ -245,9 +252,60 @@ function exportAs(kind) {
   $('export-preview').textContent = out.text.slice(0, 3000);
 }
 
+// ---------------------------------------------------------------- own space
+function showSite(next) {
+  site = next;
+  original = new Map(site.pages.map((p) => [p.id, p.body]));
+  bodies = new Map(original);
+  lastPlan = null; applied = null;
+  $('plan-out').hidden = true;
+  $('export-status').textContent = ''; $('export-preview').textContent = '';
+  $('f-type').value = 'all'; $('f-severity').value = 'all'; $('f-query').value = '';
+  $('scope').replaceChildren(el('option', { value: 'all', text: 'All spaces' }), ...site.spaces.map((s) => el('option', { value: s.key, text: `${s.name} (${s.key})` })));
+  $('own-sample').hidden = site === SAMPLE;
+  renderFields();
+  recompute();
+}
+
+function showStep() {
+  const href = own.open[0];
+  $('own-steps').hidden = !href;
+  if (!href) return;
+  $('own-step-text').textContent = own.files === 0 ? 'Open this address, signed in to Confluence if it needs that:' : own.pages.size ? `${own.pages.size} pages read. There are more, open the next address:` : 'Space found. Now open its pages:';
+  $('own-link').href = href; $('own-link').textContent = href;
+  $('own-file').value = '';
+}
+
+function startOwn() {
+  const space = spaceFromAddress($('own-address').value);
+  if (!space) { $('own-steps').hidden = true; $('own-status').textContent = 'Paste the address of a page in your space. It has /spaces/KEY or /display/KEY in it.'; return; }
+  own = emptyImport(space);
+  $('own-status').textContent = '';
+  showStep();
+}
+
+async function readOwn() {
+  const file = $('own-file').files[0];
+  const started = own;
+  if (!file || !started) return;
+  try {
+    const next = addFile(started, await file.text());
+    if (own !== started) return;
+    own = next;
+    $('own-status').textContent = '';
+    showStep();
+    if (!own.done) return;
+    showSite(toSite(own, new Date().toISOString()));
+    const n = analysis.summary.brokenLinks;
+    $('own-status').textContent = `${analysis.summary.pages} pages read. ${n} ${n === 1 ? 'link goes' : 'links go'} to a page title that is not in this space${n ? ', listed below' : ''}. A page you are not allowed to see counts as missing. Not checked: links into other spaces, and links by page number to a page outside this space.`;
+    $('f-type').value = 'broken-link';
+    renderFindings(scoped());
+    selectTab('findings');
+  } catch (err) { $('own-status').textContent = err.message; $('own-file').value = ''; }
+}
+
 // --------------------------------------------------------------------- init
 function init() {
-  $('scope').replaceChildren(el('option', { value: 'all', text: 'All spaces' }), ...spaces.map((s) => el('option', { value: s.key, text: `${s.name} (${s.key})` })));
   $('f-type').replaceChildren(...FINDING_TYPES.map((t) => el('option', { value: t, text: t === 'all' ? 'All types' : t })));
   $('f-severity').replaceChildren(...['all', 'high', 'medium', 'low'].map((t) => el('option', { value: t, text: t === 'all' ? 'Any severity' : t })));
   $('rovo-starters').replaceChildren(...demoRovoStarters.map((starter, idx) => {
@@ -258,7 +316,10 @@ function init() {
   for (const t of TABS) {
     $(`tab-${t}`).addEventListener('click', () => selectTab(t));
   }
-  renderFields();
+  $('own-start').addEventListener('click', startOwn);
+  $('own-address').addEventListener('keydown', (e) => { if (e.key === 'Enter') startOwn(); });
+  $('own-file').addEventListener('change', readOwn);
+  $('own-sample').addEventListener('click', () => { own = null; $('own-steps').hidden = true; $('own-status').textContent = ''; showSite(SAMPLE); selectTab('score'); });
   $('scope').addEventListener('change', renderAll);
   for (const id of ['f-type', 'f-severity']) $(id).addEventListener('change', () => renderFindings(scoped()));
   $('f-query').addEventListener('input', () => renderFindings(scoped()));
@@ -267,7 +328,7 @@ function init() {
   $('btn-apply').addEventListener('click', applyNow);
   $('btn-rollback').addEventListener('click', rollbackNow);
   for (const k of ['csv', 'markdown', 'json']) $(`btn-${k}`).addEventListener('click', () => exportAs(k));
-  recompute();
+  showSite(SAMPLE);
   selectTab('score');
   document.documentElement.setAttribute('data-ready', 'true');
 }

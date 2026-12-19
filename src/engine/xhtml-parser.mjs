@@ -606,16 +606,27 @@ export function slugifyHeading(text) {
   return out;
 }
 
+/**
+ * Confluence follows a heading jump in several spellings: "My-Heading" (Cloud), "MyHeading" and
+ * "PageTitle-MyHeading" (Server, and old links that Cloud still follows). They differ only in spaces
+ * and dashes, so names are compared without both. Upper and lower case do count.
+ */
+export const anchorKey = (name) => String(name).replace(/[\s-]+/g, '');
+
 export function anchorNamesFor(parsed, pageTitle = '') {
   const names = new Set();
   for (const a of parsed.anchors) names.add(a.name);
   const titleSlug = slugifyHeading(pageTitle);
+  const repeats = new Map();
   for (const h of parsed.headings) {
     if (h.id) names.add(h.id);
     if (!h.text) continue;
     const slug = slugifyHeading(h.text);
     names.add(slug);
     if (titleSlug) names.add(`${titleSlug}-${slug}`);
+    const n = repeats.get(slug) || 0;
+    repeats.set(slug, n + 1);
+    if (n) names.add(`${slug}.${n}`); // the second "Notes" heading is Notes.1
   }
   return names;
 }

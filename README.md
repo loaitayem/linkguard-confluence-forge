@@ -25,6 +25,8 @@ A pure Atlassian Forge app for Confluence Cloud (`Codegeist 2026` & `Runs on Atl
 | `demo/index.html` | Offline interactive 5-tab dashboard running the real engine + synthetic Teamwork Graph & Rovo triage preview on a sample 3-space, 30-page site |
 | `test/*.test.mjs` | Automated unit, contract, mutation-killer, and headless Chrome browser tests |
 
+The demo can also read one real space: the visitor gives the address of a page, opens the Confluence REST address the demo builds, saves the answer and chooses the file (`demo/space-import.mjs`). The demo itself requests nothing from Confluence.
+
 All five engine modules have **no npm dependencies** and run unchanged on Node 22 and in a browser.
 
 ## Architecture

@@ -29,3 +29,5 @@ button { cursor:pointer; } button.primary { background:var(--blue); color:#fff; 
 .tabs { display:flex; flex-wrap:wrap; gap:6px; }
 .tabs button[aria-selected="true"] { background:var(--blue); color:#fff; border-color:var(--blue); font-weight:600; }
 .foot { text-align:center; color:var(--muted); font-size:13px; padding:0 0 24px; }
+#own-address { flex:1 1 320px; min-width:0; } #own-link { overflow-wrap:anywhere; } #own-file { max-width:100%; }
+main { grid-template-columns:minmax(0,1fr); } main > section { overflow-x:auto; } @media (max-width:600px) { .top { flex-direction:column; align-items:flex-start; padding:16px 16px 4px; } main { padding:8px 12px 24px; } }

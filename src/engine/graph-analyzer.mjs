@@ -5,7 +5,7 @@
 // Nothing here touches the network; link targets are resolved only against the
 // pages that were handed in.
 
-import { parseStorage, anchorNamesFor } from './xhtml-parser.mjs';
+import { parseStorage, anchorKey, anchorNamesFor } from './xhtml-parser.mjs';
 
 export const DEFAULT_STALE_DAYS = 180;
 const DAY_MS = 86400000;
@@ -22,6 +22,9 @@ export const READINESS_MODEL = Object.freeze([
   { key: 'unsafeLinks', label: 'Unsafe links', weight: 10, zeroAt: 0.02 },
   { key: 'deadEnds', label: 'Dead-end pages', weight: 5, zeroAt: 0.3 },
 ]);
+
+const NOT_A_HEADING = /^(?:comment-\d+)?$/; // the address of a comment, or "#" alone (top of the page)
+const MACRO_TARGET = /^@(?:self|parent|home|none)$/; // settings of the page tree macros, not titles
 
 const TYPE_ORDER = [
   'broken-link', 'unverified-link', 'broken-anchor', 'redirect-cycle', 'unsafe-link', 'duplicate-title',
@@ -89,6 +92,8 @@ function parseDate(value) {
  * @param {string|Date} input.now            reference time (ISO string or Date)
  * @param {number} [input.staleDays=180]
  * @param {string[]} [input.siteHosts]       hostnames that count as this site
+ * @param {boolean} [input.cloud]             Confluence Cloud: judge heading jumps with more caution
+ * A page with `archived: true` can be linked to, but is not itself audited or counted.
  * @param {boolean} [input.completeSite=true] true: a link to an unknown space is broken;
  *                                            false: it is "unverified"
  */
@@ -109,21 +114,22 @@ export function analyzeSite(input) {
 
   const seen = new Set();
   const pages = [];
+  const archived = [];
   for (const p of [...(input.pages || [])].sort((a, b) => cmp(a.spaceKey, b.spaceKey) || cmp(a.title, b.title) || cmp(String(a.id), String(b.id)))) {
     const id = String(p.id);
     if (seen.has(id)) continue;
     seen.add(id);
-    pages.push({
+    (p.archived === true ? archived : pages).push({
       id, title: String(p.title ?? ''), spaceKey: String(p.spaceKey), body: String(p.body ?? ''),
       lastModified: p.lastModified || '', parentId: p.parentId ? String(p.parentId) : '',
       labels: [...(p.labels || [])].map(String).sort(), redirectTo: p.redirectTo || null,
     });
   }
 
-  const byId = new Map(pages.map((p) => [p.id, p]));
+  const byId = new Map([...pages, ...archived].map((p) => [p.id, p]));
   const pageSpaceKeys = new Set(pages.map((p) => p.spaceKey));
   const byKeyTitle = new Map();
-  for (const p of pages) {
+  for (const p of [...pages, ...archived]) {
     const k = `${p.spaceKey}\u0000${normalizeTitle(p.title)}`;
     if (!byKeyTitle.has(k)) byKeyTitle.set(k, []);
     byKeyTitle.get(k).push(p);
@@ -157,14 +163,21 @@ export function analyzeSite(input) {
 
   const parsedById = new Map();
   const anchorsById = new Map();
-  for (const p of pages) {
+  for (const p of [...pages, ...archived]) {
     const parsed = parseStorage(p.body, { siteHosts });
     parsedById.set(p.id, parsed);
-    anchorsById.set(p.id, anchorNamesFor(parsed, p.title));
+    anchorsById.set(p.id, new Set([...anchorNamesFor(parsed, p.title)].map(anchorKey)));
   }
   const hasAnchor = (page, name) => {
     const set = anchorsById.get(page.id);
-    return set.has(name) || set.has(safeDecode(name)) || set.has(name.split('+').join(' '));
+    if (NOT_A_HEADING.test(name)) return true;
+    const keys = [name, safeDecode(name), name.split('+').join(' ')].map(anchorKey);
+    if (keys.some((k) => set.has(k))) return true;
+    if (input.cloud !== true) return false;
+    // Cloud also follows some names in another case or with an old page title in front, so there a
+    // jump is only called dead when no similar heading exists.
+    const loose = keys.map((k) => k.toLowerCase());
+    return [...set].some((h) => { const s = h.toLowerCase(); return loose.some((k) => k === s || (s.length >= 4 && k.endsWith(s))); });
   };
 
   const findings = [];
@@ -220,7 +233,7 @@ export function analyzeSite(input) {
   const edge = (src, target) => {
     if (src.id === target.id) return;
     outbound.get(src.id).add(target.id);
-    inbound.get(target.id).add(src.id);
+    if (inbound.has(target.id)) inbound.get(target.id).add(src.id);
   };
 
   // Resolve a page reference (space + title) and report problems.
@@ -246,6 +259,7 @@ export function analyzeSite(input) {
     const parsed = parsedById.get(src.id);
     for (const link of parsed.links) {
       linkTotals.total += 1;
+      if (link.kind === 'page' && MACRO_TARGET.test(link.title)) { linkTotals.other += 1; continue; }
       if (link.kind === 'page' || link.kind === 'attachment') {
         if (link.kind === 'attachment' && !link.title) { linkTotals.attachment += 1; continue; }
         linkTotals.internal += 1; internalChecked += 1;

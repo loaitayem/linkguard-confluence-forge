@@ -23,7 +23,7 @@ const kpi = (id) => `Number(document.querySelector('[data-testid="kpi-${id}"] .k
 
 async function openDemo(ctl, url) {
   await ctl.send('Page.navigate', { url });
-  await ctl.waitFor(`document.documentElement.getAttribute('data-ready') === 'true'`, 15000);
+  await ctl.waitFor(`document.documentElement?.getAttribute('data-ready') === 'true'`, 15000);
 }
 
 test('demo html: only relative ./ asset paths, no remote URLs, strict CSP', () => {
