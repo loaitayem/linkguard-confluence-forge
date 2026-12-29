@@ -1110,7 +1110,7 @@ export const RESOLVER_FUNCTION_NAMES = [
 
 async function loadResolverClass() {
   const mod = await import('@forge/resolver');
-  return mod.default ?? mod.Resolver;
+  return mod.default?.default ?? mod.default ?? mod.Resolver; // CommonJS arrives wrapped once more in the Forge runtime
 }
 
 /** Handler factory. `loadResolver` is injectable so tests can supply a stand-in Resolver class. */

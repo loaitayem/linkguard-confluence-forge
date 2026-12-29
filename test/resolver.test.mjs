@@ -414,3 +414,24 @@ test('resolver: personal spaces do not consume the eligible-space cap', async ()
   assert.deepEqual(res.report.coverage.spaces.map((space) => space.key), ['ENG']);
   assert.equal(res.report.summary.pages, FIX_PAGES.filter((page) => page.spaceKey === 'ENG').length);
 });
+
+// Atlassian publishes the class as CommonJS, so import() hands it over as default.default.
+test('the deployed entry starts with the resolver as Atlassian ships it', async () => {
+  const { cpSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join, resolve } = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const dir = mkdtempSync(join(tmpdir(), 'linkguard-'));
+  try {
+    cpSync(resolve(import.meta.dirname, '../src'), join(dir, 'src'), { recursive: true });
+    writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
+    const pack = join(dir, 'node_modules/@forge/resolver');
+    mkdirSync(pack, { recursive: true });
+    writeFileSync(join(pack, 'package.json'), '{"name":"@forge/resolver","main":"index.js"}');
+    writeFileSync(join(pack, 'index.js'), `Object.defineProperty(exports, "__esModule", { value: true });
+exports.default = class { f = {}; define(k, cb) { this.f[k] = cb; }
+  getDefinitions() { return ({ call }, context) => typeof this.f[call.functionKey] + ':' + Object.keys(this.f).length; } };`);
+    const { handler, RESOLVER_FUNCTION_NAMES } = await import(pathToFileURL(join(dir, 'src/index.js')));
+    assert.equal(await handler({ call: { functionKey: 'scanSpace' } }, {}), 'function:' + RESOLVER_FUNCTION_NAMES.length);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
